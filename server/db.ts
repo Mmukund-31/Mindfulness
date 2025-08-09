@@ -2,31 +2,33 @@ import { Pool } from 'pg';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import * as schema from '@shared/schema';
 
-// Ensure DATABASE_URL is defined
-if (!process.env.DATABASE_URL) {
-  throw new Error("DATABASE_URL must be set.");
+const hasDatabaseUrl = !!process.env.DATABASE_URL;
+
+// Create pool if configured
+export const pool: Pool | undefined = hasDatabaseUrl
+  ? new Pool({
+      connectionString: process.env.DATABASE_URL as string,
+      ssl: { rejectUnauthorized: false },
+      max: 5,
+      idleTimeoutMillis: 60000,
+      connectionTimeoutMillis: 10000,
+    })
+  : undefined;
+
+if (!hasDatabaseUrl) {
+  console.warn('DATABASE_URL not set. Running in DEMO mode with no database connection.');
 }
 
-// Strip off sslmode param if needed – pg uses ssl option directly
-const connectionString = process.env.DATABASE_URL.replace('?sslmode=require', '');
+if (pool) {
+  pool.on('error', (err) => {
+    console.error('Database pool error:', err);
+  });
+}
 
-console.log("Loaded DB URL:", connectionString);
-
-// Create connection pool with SSL override
-export const pool = new Pool({
-  connectionString,
-  ssl: {
-    rejectUnauthorized: false, // Bypass self-signed cert issue
+// Initialize Drizzle or provide minimal shim
+export const db: any = pool ? drizzle(pool, { schema }) : {
+  async execute(_query: any) {
+    // No-op shim for demo mode
+    return { rows: [] };
   },
-  max: 5,
-  idleTimeoutMillis: 60000,
-  connectionTimeoutMillis: 10000,
-});
-
-// Log pool errors
-pool.on('error', (err) => {
-  console.error('Database pool error:', err);
-});
-
-// Initialize Drizzle
-export const db = drizzle(pool, { schema });
+};

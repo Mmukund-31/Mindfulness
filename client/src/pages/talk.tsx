@@ -30,7 +30,7 @@ export default function Talk() {
   const recognitionRef = useRef<any>(null);
   const synthRef = useRef<SpeechSynthesis | null>(null);
 
-  const { data: recentMood } = useQuery({
+  const { data: recentMood } = useQuery<any>({
     queryKey: ['/api/mood/recent'],
   });
 

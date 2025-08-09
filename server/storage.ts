@@ -411,4 +411,189 @@ export class DatabaseStorage implements IStorage {
   }
 }
 
-export const storage = new DatabaseStorage();
+class InMemoryStorage implements IStorage {
+  private userMap = new Map<string, User>();
+  private moodList: MoodEntry[] = [];
+  private memoryList: Memory[] = [];
+  private chatList: ChatMessage[] = [];
+  private gratitudeList: GratitudeEntry[] = [];
+  private challengeStarts = new Map<string, { userId: string; challengeId: string; startDate: Date; completedAt?: Date; days: Set<string> }>();
+  private idCounters = { mood: 1, memory: 1, chat: 1, gratitude: 1 };
+
+  async getUser(id: string): Promise<User | undefined> {
+    return this.userMap.get(id);
+  }
+  async getUserByEmail(_email: string): Promise<User | undefined> { return undefined; }
+  async getUserByPhone(_phoneNumber: string): Promise<User | undefined> { return undefined; }
+
+  async upsertUser(userData: UpsertUser): Promise<User> {
+    const existing = this.userMap.get(userData.id as string);
+    const now = new Date();
+    const user: User = {
+      id: userData.id as string,
+      email: (userData as any).email ?? null,
+      phoneNumber: (userData as any).phoneNumber ?? null,
+      firstName: (userData as any).firstName ?? null,
+      lastName: (userData as any).lastName ?? null,
+      profileImageUrl: (userData as any).profileImageUrl ?? null,
+      name: (userData as any).name ?? existing?.name ?? null,
+      age: (userData as any).age ?? existing?.age ?? null,
+      wellnessGoals: (userData as any).wellnessGoals ?? existing?.wellnessGoals ?? null,
+      preferredTime: (userData as any).preferredTime ?? existing?.preferredTime ?? null,
+      motivation: (userData as any).motivation ?? existing?.motivation ?? null,
+      preferredLanguage: (userData as any).preferredLanguage ?? existing?.preferredLanguage ?? 'en',
+      createdAt: existing?.createdAt ?? now,
+      updatedAt: now,
+    } as User;
+    this.userMap.set(user.id, user);
+    return user;
+  }
+
+  async createMoodEntry(m: InsertMoodEntry): Promise<MoodEntry> {
+    const entry: MoodEntry = {
+      id: this.idCounters.mood++,
+      userId: m.userId,
+      mood: m.mood,
+      emoji: (m as any).emoji,
+      note: (m as any).note ?? null,
+      rating: m.rating,
+      timestamp: new Date(),
+    } as MoodEntry;
+    this.moodList.unshift(entry);
+    return entry;
+  }
+  async getMoodEntriesByUser(userId: string): Promise<MoodEntry[]> {
+    return this.moodList.filter(m => m.userId === userId).sort((a,b)=>+b.timestamp - +a.timestamp);
+  }
+  async getRecentMoodEntry(userId: string): Promise<MoodEntry | undefined> {
+    return (await this.getMoodEntriesByUser(userId))[0];
+  }
+
+  async createMemory(m: InsertMemory): Promise<Memory> {
+    const mem: Memory = {
+      id: this.idCounters.memory++,
+      userId: m.userId,
+      title: m.title,
+      description: (m as any).description ?? null,
+      imageUrl: m.imageUrl,
+      category: m.category,
+      isFavorite: (m as any).isFavorite ?? false,
+      timestamp: new Date(),
+    } as Memory;
+    this.memoryList.unshift(mem);
+    return mem;
+  }
+  async getMemoriesByUser(userId: string): Promise<Memory[]> {
+    return this.memoryList.filter(m => m.userId === userId).sort((a,b)=>+a.timestamp - +b.timestamp);
+  }
+  async getMemoriesByCategory(userId: string, category: string): Promise<Memory[]> {
+    return (await this.getMemoriesByUser(userId)).filter(m => m.category === category);
+  }
+  async updateMemoryFavorite(id: number, isFavorite: boolean): Promise<Memory | undefined> {
+    const mem = this.memoryList.find(m => m.id === id);
+    if (mem) mem.isFavorite = isFavorite as any;
+    return mem;
+  }
+
+  async createChatMessage(m: InsertChatMessage): Promise<ChatMessage> {
+    const msg: ChatMessage = {
+      id: this.idCounters.chat++,
+      userId: m.userId,
+      message: m.message,
+      isFromUser: m.isFromUser,
+      timestamp: new Date(),
+    } as ChatMessage;
+    this.chatList.push(msg);
+    return msg;
+  }
+  async getChatMessagesByUser(userId: string): Promise<ChatMessage[]> {
+    return this.chatList.filter(c => c.userId === userId).sort((a,b)=>+a.timestamp - +b.timestamp);
+  }
+
+  async createGratitudeEntry(e: InsertGratitudeEntry): Promise<GratitudeEntry> {
+    const entry: GratitudeEntry = {
+      id: this.idCounters.gratitude++,
+      userId: e.userId,
+      content: (e as any).content,
+      date: new Date((e as any).date ?? Date.now()),
+      timestamp: new Date(),
+    } as GratitudeEntry;
+    this.gratitudeList.unshift(entry);
+    return entry;
+  }
+  async getGratitudeEntriesByUser(userId: string): Promise<GratitudeEntry[]> {
+    return this.gratitudeList.filter(g => g.userId === userId).sort((a,b)=>+b.date! - +a.date!);
+  }
+
+  private predefinedInfo(challengeId: string) {
+    return new DatabaseStorage()["getPredefinedChallengeInfo" as unknown as keyof DatabaseStorage]
+      ? (new (DatabaseStorage as any)()).getPredefinedChallengeInfo(challengeId)
+      : { id: challengeId, title: "Unknown Challenge", duration: 7, points: 50, icon: "🎯" };
+  }
+  private predefinedAll() {
+    return (new (DatabaseStorage as any)()).getAllPredefinedChallenges();
+  }
+
+  async getActiveChallengesByUser(userId: string): Promise<any[]> {
+    const started = Array.from(this.challengeStarts.values()).filter(c => c.userId === userId);
+    return started.map(p => ({
+      challengeId: p.challengeId,
+      progress: { completed: p.days.size },
+      ...this.predefinedInfo(p.challengeId),
+    }));
+  }
+  async getAvailableChallenges(userId: string): Promise<any[]> {
+    const startedIds = new Set(Array.from(this.challengeStarts.values()).filter(c => c.userId === userId).map(c => c.challengeId));
+    return this.predefinedAll().filter((c: any) => !startedIds.has(c.id));
+  }
+  async getCompletedChallengesByUser(userId: string): Promise<any[]> {
+    const done = Array.from(this.challengeStarts.values()).filter(c => c.userId === userId && c.completedAt);
+    return done.map(c => ({
+      ...this.predefinedInfo(c.challengeId),
+      completedAt: c.completedAt,
+      progress: { completed: 1 }
+    }));
+  }
+  async joinChallenge(userId: string, challengeId: string): Promise<ChallengeProgress> {
+    const key = `${userId}:${challengeId}`;
+    if (!this.challengeStarts.has(key)) this.challengeStarts.set(key, { userId, challengeId, startDate: new Date(), days: new Set<string>() });
+    return {
+      id: Date.now(), challengeId, userId, completed: 0, startDate: new Date(), lastActivityDate: null, timestamp: new Date()
+    } as ChallengeProgress;
+  }
+  async updateChallengeProgress(userId: string, challengeId: string, completed: boolean, date?: string): Promise<ChallengeProgress> {
+    const key = `${userId}:${challengeId}`;
+    if (!this.challengeStarts.has(key)) this.challengeStarts.set(key, { userId, challengeId, startDate: new Date(), days: new Set<string>() });
+    const rec = this.challengeStarts.get(key)!;
+    if (completed) {
+      const d = (date ? new Date(date) : new Date()).toISOString().split('T')[0];
+      rec.days.add(d);
+      const info = this.predefinedInfo(challengeId);
+      if (rec.days.size >= (info.duration || 7)) {
+        rec.completedAt = new Date();
+      }
+    }
+    return {
+      id: Date.now(), challengeId, userId, completed: rec.days.size, startDate: rec.startDate, lastActivityDate: new Date(), timestamp: new Date()
+    } as ChallengeProgress;
+  }
+  async updateUserLanguage(userId: string, language: string): Promise<User> {
+    const user = this.userMap.get(userId);
+    if (user) {
+      (user as any).preferredLanguage = language;
+      user.updatedAt = new Date();
+      this.userMap.set(userId, user);
+      return user;
+    }
+    return this.upsertUser({ id: userId, preferredLanguage: language } as any);
+  }
+  async getAllUsers(): Promise<User[]> {
+    return Array.from(this.userMap.values()).sort((a,b)=>+a.createdAt! - +b.createdAt!);
+  }
+}
+
+const useInMemory = !process.env.DATABASE_URL;
+export let storage: IStorage = useInMemory ? new InMemoryStorage() : new DatabaseStorage();
+export function switchToInMemoryStorage() {
+  storage = new InMemoryStorage();
+}

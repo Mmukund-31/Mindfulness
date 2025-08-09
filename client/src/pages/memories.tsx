@@ -41,7 +41,11 @@ export default function Memories() {
     queryKey: ["/api/memories", selectedCategory],
     queryFn: async () => {
       const url = selectedCategory === "all" ? "/api/memories" : `/api/memories?category=${selectedCategory}`;
-      const response = await fetch(url, { credentials: "include" });
+      const userId = localStorage.getItem('mindease_user_id') || localStorage.getItem('currentUserId') || '';
+      const response = await fetch(url, { 
+        credentials: "include",
+        headers: userId ? { 'x-user-id': userId } : {}
+      });
       if (!response.ok) throw new Error("Failed to fetch memories");
       return response.json();
     },
@@ -57,9 +61,11 @@ export default function Memories() {
       formData.append("description", uploadData.description || "");
       formData.append("category", uploadData.category);
 
+      const userId = localStorage.getItem('mindease_user_id') || localStorage.getItem('currentUserId') || '';
       const response = await fetch("/api/memories", {
         method: "POST",
         credentials: "include",
+        headers: userId ? { 'x-user-id': userId } as any : undefined,
         body: formData,
       });
 

@@ -159,17 +159,17 @@ function getFallbackResponse(userMessage: string, currentMood?: string, preferre
   const responses = {
     en: {
       greeting: "Hello! I'm here to support your wellness journey. How are you feeling today?",
-      anxious: "I understand you're feeling anxious. Try taking three deep breaths with me. Breathe in for 4 counts, hold for 4, and exhale for 6.",
-      sad: "I hear that you're going through a difficult time. Your feelings are valid, and you're not alone in this.",
-      happy: "It's wonderful to hear the positivity in your message! What's bringing you joy today?",
-      default: "I'm here to listen and support you. What's on your mind today?"
+      anxious: "I hear your anxiety. Try this now: Inhale 4, hold 4, exhale 6. Repeat 4 times. Then tell me one small thing that would make the next hour easier.",
+      sad: "I'm with you. Your feelings are valid. Could we try a 2-minute kindness check-in: hand on heart, say ‘I'm doing my best, and that's enough’ three times?",
+      happy: "That's great to hear! What made you smile today? Let's capture it as a memory or gratitude entry.",
+      default: "I'm here to listen. Share what's on your mind, and I'll suggest a small, practical next step."
     },
     hi: {
-      greeting: "नमस्ते! मैं आपकी कल्याण यात्रा में सहायता के लिए यहाँ हूँ। आज आप कैसा महसूस कर रहे हैं?",
-      anxious: "मैं समझ सकता हूँ कि आप चिंतित महसूस कर रहे हैं। मेरे साथ तीन गहरी सांसें लें।",
-      sad: "मैं समझ सकता हूँ कि आप कठिन समय से गुजर रहे हैं। आपकी भावनाएं वैध हैं।",
-      happy: "आपके संदेश में खुशी देखकर बहुत अच्छा लगा! आज आपको क्या खुशी दे रहा है?",
-      default: "मैं आपकी बात सुनने और सहायता करने के लिए यहाँ हूँ। आज आपके मन में क्या है?"
+      greeting: "नमस्ते! मैं आपकी भलाई के लिए यहाँ हूँ। आज आप कैसा महसूस कर रहे हैं?",
+      anxious: "घबराहट स्वाभाविक है। अभी 4-4-6 सांस तकनीक करें और बताइए कि इस घंटे को आसान बनाने के लिए एक छोटा कदम क्या होगा।",
+      sad: "मैं आपके साथ हूँ। अपनी भावनाओं को स्वीकारें। क्या हम 2 मिनट की ‘स्वयं-दया’ कोशिश करें?",
+      happy: "बहुत अच्छा! आज क्या चीज़ ने आपको मुस्कुराया? चलिए इसे Gratitude में जोड़ते हैं।",
+      default: "मैं यहाँ आपकी बात सुनने के लिए हूँ। जो भी मन में है, बताइए।"
     }
   };
 
@@ -180,7 +180,7 @@ function getFallbackResponse(userMessage: string, currentMood?: string, preferre
     return langResponses[currentMood as keyof typeof langResponses] || langResponses.default;
   }
   
-  if (userMessage.toLowerCase().includes('hello') || userMessage.toLowerCase().includes('hi')) {
+  if (/\b(hello|hi|hey)\b/i.test(userMessage)) {
     return langResponses.greeting;
   }
   
@@ -289,7 +289,7 @@ export async function generateMoodInsights(moodEntries: any[]): Promise<string[]
 
     const multiEntryDays = Object.entries(dailyPatterns).filter(([_, entries]) => entries.length > 1);
     
-    const prompt = `Analyze this comprehensive mood tracking data and provide 3-4 supportive insights about patterns, trends, and recommendations.
+    const prompt = `You are a warm, practical wellness coach. Analyze the mood data and return 3-4 brief, actionable insights.
 
 Total mood entries: ${moodEntries.length}
 Days with multiple entries: ${multiEntryDays.length}
@@ -372,6 +372,9 @@ export async function generateMemeText(memoryTitle: string, memoryCategory: stri
   bottomText: string;
 }> {
   try {
+    if (!genAI) {
+      throw new Error('AI not available');
+    }
     const model = genAI.getGenerativeModel({ model: "gemini-1.5-flash" });
     
     const prompt = `You are a funny meme text generator for a wellness app. Create hilarious, positive, and uplifting meme text based on the memory details.
@@ -468,6 +471,9 @@ export async function analyzeImageForMemory(base64Image: string): Promise<{
   emotions: string[];
 }> {
   try {
+    if (!genAI) {
+      throw new Error('AI not available');
+    }
     const model = genAI.getGenerativeModel({ model: "gemini-1.5-flash" });
     
     const prompt = `Analyze this image and extract meaningful information for a mental wellness memory app. 
@@ -521,7 +527,10 @@ export async function analyzeImageForMemory(base64Image: string): Promise<{
 
 export async function generateMemoryGalleryTitle(memories: any[]): Promise<string> {
   try {
-    const model = genAI.getGenerativeModel({ model: "gemini-1.5-flash" });
+    if (!genAI) {
+      throw new Error('AI not available');
+    }
+    const model = (genAI as GoogleGenerativeAI).getGenerativeModel({ model: "gemini-1.5-flash" });
     
     const memoryTitles = memories.map(m => m.title).join(", ");
     const categories = Array.from(new Set(memories.map(m => m.category)));
@@ -553,7 +562,10 @@ export async function generateMemoryGalleryTitle(memories: any[]): Promise<strin
 
 export async function generateThoughtInterruptionTechniques(): Promise<string[]> {
   try {
-    const model = genAI.getGenerativeModel({ model: "gemini-1.5-flash" });
+    if (!genAI) {
+      throw new Error('AI not available');
+    }
+    const model = (genAI as GoogleGenerativeAI).getGenerativeModel({ model: "gemini-1.5-flash" });
     
     const prompt = `Generate 10 unique, effective thought interruption techniques for mental wellness. These should be:
     - Quick and practical (30 seconds to 2 minutes)
@@ -583,7 +595,10 @@ export async function generateThoughtInterruptionTechniques(): Promise<string[]>
 
 export async function generatePersonalizedChallenges(userProfile: any, completedChallenges: string[]): Promise<any[]> {
   try {
-    const model = genAI.getGenerativeModel({ model: "gemini-1.5-flash" });
+    if (!genAI) {
+      return [];
+    }
+    const model = (genAI as GoogleGenerativeAI).getGenerativeModel({ model: "gemini-1.5-flash" });
     
     const completedList = completedChallenges.join(', ');
     const goals = userProfile.wellnessGoals || [];

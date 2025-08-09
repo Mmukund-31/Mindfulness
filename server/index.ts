@@ -3,6 +3,8 @@ import express, { type Request, Response, NextFunction } from "express";
 import { registerRoutes } from "./routes";
 import { setupVite, serveStatic, log } from "./vite";
 import { db } from "./db";
+import { switchToInMemoryStorage } from "./storage";
+import { createServer } from "http";
 
 const app = express();
 app.use(express.json());
@@ -53,10 +55,10 @@ app.use((req, res, next) => {
   const path = req.path;
   let capturedJsonResponse: Record<string, any> | undefined = undefined;
 
-  const originalResJson = res.json;
-  res.json = function (bodyJson, ...args) {
+  const originalResJson = res.json.bind(res);
+  (res as any).json = (bodyJson: any) => {
     capturedJsonResponse = bodyJson;
-    return originalResJson.apply(res, [bodyJson, ...args]);
+    return originalResJson(bodyJson);
   };
 
   res.on("finish", () => {
@@ -84,7 +86,8 @@ app.use((req, res, next) => {
     await initializeDatabase();
     await ensureDataPersistence();
     
-    const server = await registerRoutes(app);
+    await registerRoutes(app);
+    const server = createServer(app);
 
     app.use((err: any, _req: Request, res: Response, _next: NextFunction) => {
       const status = err.status || err.statusCode || 500;
@@ -107,15 +110,27 @@ app.use((req, res, next) => {
     // this serves both the API and the client.
     // It is the only port that is not firewalled.
     const port = 5000;
-    server.listen({
-      port,
-      host: "0.0.0.0",
-      reusePort: true,
-    }, () => {
+    server.listen(port, "0.0.0.0", () => {
       log(`🚀 MindEase application serving on port ${port} with data persistence`);
     });
   } catch (error) {
-    console.error('💥 Failed to start server:', error);
-    process.exit(1);
+    console.error('💥 Database failed, switching to in-memory storage:', error);
+    try {
+      switchToInMemoryStorage();
+      const server = (await import('http')).createServer(app);
+      await registerRoutes(app);
+      if (app.get("env") === "development") {
+        await setupVite(app, server);
+      } else {
+        serveStatic(app);
+      }
+      const port = 5000;
+      server.listen(port, "0.0.0.0", () => {
+        log(`🚀 MindEase (in-memory) serving on port ${port}`);
+      });
+    } catch (e) {
+      console.error('💥 Failed to start server after fallback:', e);
+      process.exit(1);
+    }
   }
 })();

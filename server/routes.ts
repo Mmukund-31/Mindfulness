@@ -200,6 +200,19 @@ export function registerRoutes(app: express.Application) {
     }
   });
 
+  // AI: Generate a memory gallery title from provided memories
+  app.post("/api/memories/gallery-title", requireAuth, async (req: Request, res: Response) => {
+    try {
+      const { memories } = req.body as { memories: Array<{ title?: string; category?: string }> };
+      const safeMemories = Array.isArray(memories) ? memories : [];
+      const title = await generateMemoryGalleryTitle(safeMemories);
+      res.json({ title });
+    } catch (error) {
+      console.error('Error generating gallery title:', error);
+      res.status(500).json({ error: 'Failed to generate gallery title' });
+    }
+  });
+
   app.post("/api/memories", requireAuth, upload.single('image'), async (req: Request, res: Response) => {
     try {
       const userId = getCurrentUserId(req);
@@ -297,7 +310,8 @@ export function registerRoutes(app: express.Application) {
         isFromUser: false,
       });
 
-      res.json({ response: aiResponse });
+      // Provide a structured response and detected language for client use
+      res.json({ response: aiResponse, language: preferredLanguage || 'en' });
     } catch (error) {
       console.error('Error in chat:', error);
       res.status(500).json({ error: 'Failed to process chat message' });
@@ -401,9 +415,11 @@ export function registerRoutes(app: express.Application) {
   app.post("/api/gratitude", requireAuth, async (req: Request, res: Response) => {
     try {
       const userId = getCurrentUserId(req);
+      const { content, date } = req.body;
       const validatedData = insertGratitudeEntrySchema.parse({
-        ...req.body,
         userId,
+        content,
+        date: date ? new Date(date) : new Date(),
       });
 
       const entry = await storage.createGratitudeEntry(validatedData);
@@ -545,8 +561,8 @@ export function registerRoutes(app: express.Application) {
           age: user.age || 'Not provided',
           wellnessGoals: user.wellnessGoals ? 
             (typeof user.wellnessGoals === 'string' ? 
-              JSON.parse(user.wellnessGoals).join(', ') : 
-              user.wellnessGoals.join(', ')) : 'Not provided',
+              ((): string => { try { const arr = JSON.parse(user.wellnessGoals as unknown as string); return Array.isArray(arr) ? arr.join(', ') : String(user.wellnessGoals); } catch { return String(user.wellnessGoals); } })() : 
+              (Array.isArray(user.wellnessGoals) ? (user.wellnessGoals as unknown as string[]).join(', ') : String(user.wellnessGoals))) : 'Not provided',
           motivation: user.motivation || 'Not provided',
           preferredTime: user.preferredTime || 'Not provided'
         }

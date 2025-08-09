@@ -14,15 +14,15 @@ export default function Challenges() {
   const [selectedChallenge, setSelectedChallenge] = useState<any>(null);
   const { toast } = useToast();
 
-  const { data: activeChallenges = [] } = useQuery({
+  const { data: activeChallenges = [] as any[] } = useQuery<any[]>({
     queryKey: ['/api/challenges/active'],
   });
 
-  const { data: availableChallenges = [] } = useQuery({
+  const { data: availableChallenges = [] as any[] } = useQuery<any[]>({
     queryKey: ['/api/challenges/available'],
   });
 
-  const { data: completedChallenges = [] } = useQuery({
+  const { data: completedChallenges = [] as any[] } = useQuery<any[]>({
     queryKey: ['/api/challenges/completed'],
   });
 

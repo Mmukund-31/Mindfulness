@@ -6,7 +6,7 @@ export class DemoStorage {
 
   private getData<T>(key: string): T[] {
     const data = localStorage.getItem(this.getStorageKey(key));
-    return data ? JSON.parse(data) : [];
+    return data ? (JSON.parse(data) as T[]) : [];
   }
 
   private setData<T>(key: string, data: T[]): void {
@@ -57,8 +57,8 @@ export class DemoStorage {
   }
 
   updateMemoryFavorite(id: number, isFavorite: boolean) {
-    const memories = this.getData('memories');
-    const memory = memories.find((m: any) => m.id === id);
+    const memories = this.getData<any>('memories');
+    const memory = memories.find((m: any) => m.id === id) as any;
     if (memory) {
       memory.isFavorite = isFavorite;
       this.setData('memories', memories);
@@ -85,14 +85,14 @@ export class DemoStorage {
 
   // Insights
   getInsights() {
-    const moods = this.getData('moods');
-    const moodCounts = moods.reduce((acc: any, mood: any) => {
+    const moods = this.getData<any>('moods');
+    const moodCounts = moods.reduce((acc: Record<string, number>, mood: any) => {
       acc[mood.mood] = (acc[mood.mood] || 0) + 1;
       return acc;
-    }, {});
+    }, {} as Record<string, number>);
 
     const total = moods.length || 1;
-    const moodDistribution = Object.entries(moodCounts).map(([mood, count]: [string, any]) => ({
+    const moodDistribution = Object.entries(moodCounts as Record<string, number>).map(([mood, count]: [string, number]) => ({
       mood,
       percentage: Math.round((count / total) * 100)
     }));

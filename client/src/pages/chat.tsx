@@ -150,8 +150,9 @@ export default function Chat() {
     mutationFn: async (userMessage: string) => {
       setIsTyping(true);
       
-      // Get current user session
-      const userId = localStorage.getItem('currentUserId') || `user_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
+      // Use consistent ID used across the app
+      const userId = localStorage.getItem('mindease_user_id') || localStorage.getItem('currentUserId') || `user_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
+      localStorage.setItem('mindease_user_id', userId);
       
       const response = await fetch('/api/chat', {
         method: 'POST',

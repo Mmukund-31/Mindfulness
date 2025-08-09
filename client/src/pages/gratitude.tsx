@@ -15,13 +15,24 @@ export default function Gratitude() {
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const { toast } = useToast();
 
-  const { data: gratitudeEntries = [] } = useQuery({
+  const { data: gratitudeEntries = [] as any[] } = useQuery<any[]>({
     queryKey: ['/api/gratitude'],
   });
-
-  const { data: gratitudeInsights } = useQuery({
-    queryKey: ['/api/gratitude/insights'],
-  });
+  // Compute simple local insights
+  const computedPatterns: string[] = (() => {
+    if (!gratitudeEntries.length) return [];
+    const last7 = gratitudeEntries
+      .slice()
+      .sort((a: any, b: any) => new Date(b.date).getTime() - new Date(a.date).getTime())
+      .slice(0, 7);
+    const weekdays = new Set(last7.map((e: any) => new Date(e.date).toLocaleDateString('en-US', { weekday: 'long' })));
+    const streak = 1; // lightweight placeholder; detailed streak is shown elsewhere
+    return [
+      `You added ${last7.length} entries in the last 7 days` ,
+      `Most active days: ${Array.from(weekdays).slice(0,3).join(', ') || 'varied'}`,
+      `Great job keeping a gratitude habit going!`
+    ];
+  })();
 
   const createEntryMutation = useMutation({
     mutationFn: async (entry: string) => {
@@ -198,8 +209,8 @@ export default function Gratitude() {
           </CardHeader>
         </Card>
 
-        {/* AI Insights */}
-        {gratitudeInsights && (
+        {/* Insights */}
+        {computedPatterns.length > 0 && (
           <Card>
             <CardHeader>
               <CardTitle className="flex items-center space-x-2">
@@ -209,7 +220,7 @@ export default function Gratitude() {
             </CardHeader>
             <CardContent>
               <div className="space-y-3">
-                {gratitudeInsights.patterns?.map((pattern: string, index: number) => (
+                {computedPatterns.map((pattern: string, index: number) => (
                   <div key={index} className="p-3 bg-blue-50 dark:bg-blue-950 rounded-lg">
                     <p className="text-sm text-blue-800 dark:text-blue-200">{pattern}</p>
                   </div>

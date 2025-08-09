@@ -15,10 +15,12 @@ export interface ChatResponse {
 
 // Client-side helper functions for OpenAI-related operations
 export const analyzeMoodFromText = async (text: string): Promise<MoodAnalysis> => {
+  const userId = localStorage.getItem('mindease_user_id') || '';
   const response = await fetch('/api/mood/analyze', {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
+      ...(userId ? { 'x-user-id': userId } : {}),
     },
     credentials: 'include',
     body: JSON.stringify({ text }),
@@ -32,10 +34,12 @@ export const analyzeMoodFromText = async (text: string): Promise<MoodAnalysis> =
 };
 
 export const sendChatMessage = async (message: string): Promise<ChatResponse> => {
+  const userId = localStorage.getItem('mindease_user_id') || '';
   const response = await fetch('/api/chat', {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
+      ...(userId ? { 'x-user-id': userId } : {}),
     },
     credentials: 'include',
     body: JSON.stringify({ message }),

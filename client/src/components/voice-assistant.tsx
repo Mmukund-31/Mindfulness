@@ -25,27 +25,27 @@ export default function VoiceAssistant({ currentMood }: VoiceAssistantProps) {
   const [lastResponse, setLastResponse] = useState("");
   const [voiceEnabled, setVoiceEnabled] = useState(true);
   
-  const recognitionRef = useRef<SpeechRecognition | null>(null);
+  const recognitionRef = useRef<any | null>(null);
   const synthesisRef = useRef<SpeechSynthesis | null>(null);
   const queryClient = useQueryClient();
 
   // Initialize speech recognition and synthesis
   useEffect(() => {
     if ('webkitSpeechRecognition' in window || 'SpeechRecognition' in window) {
-      const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+      const SpeechRecognition = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
       recognitionRef.current = new SpeechRecognition();
       recognitionRef.current.continuous = false;
       recognitionRef.current.interimResults = false;
       recognitionRef.current.lang = 'en-US';
 
-      recognitionRef.current.onresult = (event) => {
+      recognitionRef.current.onresult = (event: any) => {
         const speechToText = event.results[0][0].transcript;
         setTranscript(speechToText);
         handleVoiceMessage(speechToText);
       };
 
-      recognitionRef.current.onerror = (event) => {
-        console.error('Speech recognition error:', event.error);
+      recognitionRef.current.onerror = (event: any) => {
+        console.error('Speech recognition error:', (event as any).error);
         setIsListening(false);
       };
 

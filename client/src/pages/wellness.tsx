@@ -13,7 +13,7 @@ import { Brain, Heart, Mic, Wind, Zap, Star, CheckCircle } from "lucide-react";
 export default function Wellness() {
   const [completedActivities, setCompletedActivities] = useState<string[]>([]);
 
-  const { data: recentMood } = useQuery({
+  const { data: recentMood } = useQuery<any>({
     queryKey: ["/api/mood/recent"],
   });
 
