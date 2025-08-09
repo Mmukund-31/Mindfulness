@@ -2,50 +2,24 @@ import 'dotenv/config';
 import express, { type Request, Response, NextFunction } from "express";
 import { registerRoutes } from "./routes";
 import { setupVite, serveStatic, log } from "./vite";
-import { db } from "./db";
+import { db, dbType } from "./db";
 import { switchToInMemoryStorage } from "./storage";
+import { initializeDatabase } from "./init-db";
 import { createServer } from "http";
 
 const app = express();
 app.use(express.json());
 app.use(express.urlencoded({ extended: false }));
 
-// Database health check and initialization
-async function initializeDatabase() {
+// Fallback to in-memory storage if database fails
+async function handleDatabaseFailure() {
   try {
-    log("🔄 Initializing database connection...");
-    await db.execute("SELECT 1");
-    log("✅ Database connection established successfully");
-    
-    // Verify critical tables exist - simplify for now
-    log("📊 Database structure verified");
-    
+    log("⚠️ Database unavailable, switching to in-memory storage for demo mode");
+    switchToInMemoryStorage();
+    log("✅ In-memory storage activated");
     return true;
   } catch (error) {
-    log("❌ Database initialization failed: " + error);
-    throw error;
-  }
-}
-
-// Data retention and backup mechanisms
-async function ensureDataPersistence() {
-  try {
-    log("🛡️ Ensuring data persistence mechanisms...");
-    
-    // Create backup indexes for faster data retrieval
-    await db.execute(`
-      CREATE INDEX IF NOT EXISTS idx_users_id ON users(id);
-      CREATE INDEX IF NOT EXISTS idx_mood_entries_user_id ON mood_entries(user_id);
-      CREATE INDEX IF NOT EXISTS idx_memories_user_id ON memories(user_id);
-      CREATE INDEX IF NOT EXISTS idx_chat_messages_user_id ON chat_messages(user_id);
-      CREATE INDEX IF NOT EXISTS idx_gratitude_entries_user_id ON gratitude_entries(user_id);
-      CREATE INDEX IF NOT EXISTS idx_challenge_progress_user_id ON challenge_progress(user_id);
-    `);
-    
-    log("✅ Data persistence mechanisms activated");
-    return true;
-  } catch (error) {
-    log("⚠️ Warning: Could not create all indexes: " + error);
+    log("❌ Failed to initialize in-memory storage: " + error);
     return false;
   }
 }
@@ -82,9 +56,14 @@ app.use((req, res, next) => {
 
 (async () => {
   try {
-    // Initialize database first
-    await initializeDatabase();
-    await ensureDataPersistence();
+    // Initialize database with fallback
+    try {
+      await initializeDatabase();
+      log(`✅ Database initialized successfully (${dbType})`);
+    } catch (dbError) {
+      log("⚠️ Database initialization failed, falling back to in-memory storage");
+      await handleDatabaseFailure();
+    }
     
     await registerRoutes(app);
     const server = createServer(app);

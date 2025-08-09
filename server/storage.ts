@@ -19,7 +19,7 @@ import {
   type Challenge,
   type ChallengeProgress
 } from "@shared/schema";
-import { db } from "./db";
+import { db, dbType, currentSchema } from "./db";
 import { eq, and, desc, sql } from "drizzle-orm";
 
 // Interface for storage operations
@@ -61,26 +61,26 @@ export class DatabaseStorage implements IStorage {
   // (IMPORTANT) these user operations are mandatory for Replit Auth.
 
   async getUser(id: string): Promise<User | undefined> {
-    const [user] = await db.select().from(users).where(eq(users.id, id));
+    const [user] = await db.select().from(currentSchema.users).where(eq(currentSchema.users.id, id));
     return user;
   }
 
   async getUserByEmail(email: string): Promise<User | undefined> {
-    const [user] = await db.select().from(users).where(eq(users.email, email));
+    const [user] = await db.select().from(currentSchema.users).where(eq(currentSchema.users.email, email));
     return user;
   }
 
   async getUserByPhone(phoneNumber: string): Promise<User | undefined> {
-    const [user] = await db.select().from(users).where(eq(users.phoneNumber, phoneNumber));
+    const [user] = await db.select().from(currentSchema.users).where(eq(currentSchema.users.phoneNumber, phoneNumber));
     return user;
   }
 
   async upsertUser(userData: UpsertUser): Promise<User> {
     const [user] = await db
-      .insert(users)
+      .insert(currentSchema.users)
       .values(userData)
       .onConflictDoUpdate({
-        target: users.id,
+        target: currentSchema.users.id,
         set: {
           ...userData,
           updatedAt: new Date(),
@@ -92,7 +92,7 @@ export class DatabaseStorage implements IStorage {
 
   async createMoodEntry(insertMoodEntry: InsertMoodEntry): Promise<MoodEntry> {
     const [moodEntry] = await db
-      .insert(moodEntries)
+      .insert(currentSchema.moodEntries)
       .values({
         ...insertMoodEntry,
         note: insertMoodEntry.note || null,
@@ -104,24 +104,24 @@ export class DatabaseStorage implements IStorage {
   async getMoodEntriesByUser(userId: string): Promise<MoodEntry[]> {
     return await db
       .select()
-      .from(moodEntries)
-      .where(eq(moodEntries.userId, userId))
-      .orderBy(desc(moodEntries.timestamp)); // Most recent first
+      .from(currentSchema.moodEntries)
+      .where(eq(currentSchema.moodEntries.userId, userId))
+      .orderBy(desc(currentSchema.moodEntries.timestamp)); // Most recent first
   }
 
   async getRecentMoodEntry(userId: string): Promise<MoodEntry | undefined> {
     const [entry] = await db
       .select()
-      .from(moodEntries)
-      .where(eq(moodEntries.userId, userId))
-      .orderBy(desc(moodEntries.timestamp))
+      .from(currentSchema.moodEntries)
+      .where(eq(currentSchema.moodEntries.userId, userId))
+      .orderBy(desc(currentSchema.moodEntries.timestamp))
       .limit(1);
     return entry;
   }
 
   async createMemory(insertMemory: InsertMemory): Promise<Memory> {
     const [memory] = await db
-      .insert(memories)
+      .insert(currentSchema.memories)
       .values({
         ...insertMemory,
         description: insertMemory.description || null,
@@ -134,31 +134,31 @@ export class DatabaseStorage implements IStorage {
   async getMemoriesByUser(userId: string): Promise<Memory[]> {
     return await db
       .select()
-      .from(memories)
-      .where(eq(memories.userId, userId))
-      .orderBy(memories.timestamp);
+      .from(currentSchema.memories)
+      .where(eq(currentSchema.memories.userId, userId))
+      .orderBy(currentSchema.memories.timestamp);
   }
 
   async getMemoriesByCategory(userId: string, category: string): Promise<Memory[]> {
     return await db
       .select()
-      .from(memories)
-      .where(and(eq(memories.userId, userId), eq(memories.category, category)))
-      .orderBy(memories.timestamp);
+      .from(currentSchema.memories)
+      .where(and(eq(currentSchema.memories.userId, userId), eq(currentSchema.memories.category, category)))
+      .orderBy(currentSchema.memories.timestamp);
   }
 
   async updateMemoryFavorite(id: number, isFavorite: boolean): Promise<Memory | undefined> {
     const [memory] = await db
-      .update(memories)
+      .update(currentSchema.memories)
       .set({ isFavorite })
-      .where(eq(memories.id, id))
+      .where(eq(currentSchema.memories.id, id))
       .returning();
     return memory;
   }
 
   async createChatMessage(insertMessage: InsertChatMessage): Promise<ChatMessage> {
     const [message] = await db
-      .insert(chatMessages)
+      .insert(currentSchema.chatMessages)
       .values(insertMessage)
       .returning();
     return message;
@@ -167,14 +167,14 @@ export class DatabaseStorage implements IStorage {
   async getChatMessagesByUser(userId: string): Promise<ChatMessage[]> {
     return await db
       .select()
-      .from(chatMessages)
-      .where(eq(chatMessages.userId, userId))
-      .orderBy(chatMessages.timestamp);
+      .from(currentSchema.chatMessages)
+      .where(eq(currentSchema.chatMessages.userId, userId))
+      .orderBy(currentSchema.chatMessages.timestamp);
   }
 
   async createGratitudeEntry(insertEntry: InsertGratitudeEntry): Promise<GratitudeEntry> {
     const [entry] = await db
-      .insert(gratitudeEntries)
+      .insert(currentSchema.gratitudeEntries)
       .values(insertEntry)
       .returning();
     return entry;
@@ -183,9 +183,9 @@ export class DatabaseStorage implements IStorage {
   async getGratitudeEntriesByUser(userId: string): Promise<GratitudeEntry[]> {
     return await db
       .select()
-      .from(gratitudeEntries)
-      .where(eq(gratitudeEntries.userId, userId))
-      .orderBy(gratitudeEntries.date);
+      .from(currentSchema.gratitudeEntries)
+      .where(eq(currentSchema.gratitudeEntries.userId, userId))
+      .orderBy(currentSchema.gratitudeEntries.date);
   }
 
   async getActiveChallengesByUser(userId: string): Promise<any[]> {

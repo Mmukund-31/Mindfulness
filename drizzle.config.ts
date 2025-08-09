@@ -1,14 +1,17 @@
 import { defineConfig } from "drizzle-kit";
 
-if (!process.env.DATABASE_URL) {
-  throw new Error("DATABASE_URL, ensure the database is provisioned");
+const databaseUrl = process.env.DATABASE_URL;
+const useSqlite = process.env.USE_SQLITE === 'true' || (!databaseUrl && process.env.NODE_ENV === 'production');
+
+if (!databaseUrl && !useSqlite) {
+  console.warn("No database configured. Use DATABASE_URL for PostgreSQL or USE_SQLITE=true for SQLite");
 }
 
 export default defineConfig({
   out: "./migrations",
-  schema: "./shared/schema.ts",
-  dialect: "postgresql",
-  dbCredentials: {
-    url: process.env.DATABASE_URL,
-  },
+  schema: useSqlite ? "./shared/sqlite-schema.ts" : "./shared/schema.ts",
+  dialect: useSqlite ? "sqlite" : "postgresql",
+  dbCredentials: useSqlite 
+    ? { url: process.env.SQLITE_PATH || "./mindease.db" }
+    : { url: databaseUrl! },
 });

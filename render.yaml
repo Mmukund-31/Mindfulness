@@ -1,0 +1,17 @@
+services:
+  - type: web
+    name: mindease-app
+    env: node
+    buildCommand: npm run build
+    startCommand: npm start
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: USE_SQLITE
+        value: true
+      - key: SQLITE_PATH
+        value: /opt/render/project/src/mindease.db
+    disk:
+      name: mindease-data
+      mountPath: /opt/render/project/src
+      sizeGB: 1
